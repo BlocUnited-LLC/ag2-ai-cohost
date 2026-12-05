@@ -59,6 +59,8 @@ The **control page** in Chrome or Edge captures your microphone and controls one
 
 ## Quick start
 
+**New here?** Start with the [first-stream guide](docs/first-stream.md). You can try the cohost without OBS and add it to a stream later.
+
 ### 1. Get the prerequisites
 
 - **Node.js 22+**, **Python 3.10+**, and **Git**. CI uses Python 3.13.
@@ -105,42 +107,10 @@ Having trouble with audio or the avatar? Start with [troubleshooting](docs/troub
 
 ## Bring your cohost into OBS
 
-1. Keep both services running and open the control page in Chrome or Edge. Click **Copy overlay URL**; leave **Monitor audio in this browser** off when OBS handles the sound.
-2. In OBS, choose your existing **Scene Collection** and the scene where the cohost belongs. In **Sources**, click **+ → Browser**, create a source named **AG2 Cohost**, and paste the full URL, including its `#token=…` fragment.
-3. Set the Browser Source to **1280 × 720** and enable **Control audio via OBS**.
-4. Move **AG2 Cohost** above backgrounds and display/game captures in the Sources list. Scale and position it in the preview beside your camera or content, keeping captions and alerts readable. Click its padlock once placed.
-5. Click **Start cohost** on the control page. Check the avatar, captions, and OBS audio meter. OBS receives the overlay; microphone capture stays in Chrome or Edge.
-6. For another scene in the same collection, use **+ → Browser → Add Existing → AG2 Cohost**. Position it independently in that scene. A different collection needs its own Browser Source with the same current overlay URL.
+[OBS Studio](https://obsproject.com/) is a free app that combines your camera, screen, and audio for a recording or livestream. You do not need it just to talk to the cohost.
 
-The background is transparent. Keep one audible overlay per active scene and check the OBS monitoring/output route before going live. The private overlay link changes when the backend restarts; copy the new one into each collection that uses it. See [existing-scene setup and audio routing](docs/usage.md#obs-browser-source) for details.
-
-**Example layout:** in your scene collection's cohost scene, **AG2 Cohost** can sit at the top of Sources and be locked in the lower-left corner. Its 1280 × 720 viewport can be displayed at **800 × 450**, positioned at **X 24, Y 606** on a 1920 × 1080 canvas. Adjust the position around your own banners, camera, alerts, and other scene elements. See the [example layout and audio settings](docs/usage.md#example-obs-layout) to reproduce or adapt it.
-
-### Run it next time in OBS
-
-The OBS scene setup is saved. Each time you want to use the cohost:
-
-1. Open two terminals in the `ag2-ai-cohost` repository folder.
-2. In the first terminal, start the AI backend:
-
-   ```bash
-   npm run start:ag2
-   ```
-
-3. In the second terminal, start the web app:
-
-   ```bash
-   npm start
-   ```
-
-4. Open [http://localhost:3001/control](http://localhost:3001/control) in Chrome or Edge. Wait until it says **Ready when you are**.
-5. In OBS, open your scene collection and the scene containing **AG2 Cohost**. If the avatar is missing after restarting the backend, click **Copy overlay URL** on the control page, open **AG2 Cohost → Properties** in OBS, replace the old URL, and click **OK**. The complete `#token=…` fragment must be included.
-6. Confirm the control page says **1 overlay connected** and the avatar appears in your chosen scene position. Choose your microphone and keep **Monitor audio in this browser** off when OBS handles the audio.
-7. Click **Start cohost**. Allow microphone access if the browser asks. Speak normally and verify that the avatar moves, captions appear, and the **AG2 Cohost** meter moves in OBS.
-8. Use **M** to mute, **Escape** to interrupt a response, and **Stop cohost** when finished.
-9. After stopping the cohost, close the control page and press **Ctrl+C** once in each terminal to shut down both local services. The OBS source and its position remain saved.
-
-Starting the services or opening the pages does not begin a paid AI session. The provider connection starts only when you click **Start cohost**.
+- **First time?** Follow the [first-stream guide](docs/first-stream.md), from a browser practice run through a short test recording.
+- **Already use OBS?** Jump to [adding the Browser Source](docs/usage.md#obs-browser-source) for existing scenes, placement, audio routing, and restarts.
 
 ## Tests
 
