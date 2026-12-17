@@ -16,7 +16,7 @@ owns the session, close it before opening a replacement.
 
 - Use Chrome or Edge for the control page, click **Start cohost**, and allow microphone access.
 - Check the selected input device and input meter. Change devices while stopped.
-- In a browser-only session, enable **Monitor audio in this browser**.
+- In a browser-only session, enable **Monitor cohost audio locally**.
 - In OBS, use the copied **overlay** URL and enable **Control audio via OBS**.
   Check the source's mute state and Advanced Audio Properties.
 - Temporarily add `?diagnostics=1` before `#token=…` in the overlay URL to show
