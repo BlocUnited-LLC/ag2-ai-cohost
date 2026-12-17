@@ -209,7 +209,10 @@ export class AudioBridge {
     await this.resume();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
       ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-      channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true
+      channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false,
+      // OBS plays the reply outside this browser. Prefer system playback as
+      // the echo reference, keeping normal cancellation when unavailable.
+      advanced: [{ echoCancellation: 'all' }]
     } });
     if (generation !== this.captureGeneration) {
       stream.getTracks().forEach((track) => track.stop());

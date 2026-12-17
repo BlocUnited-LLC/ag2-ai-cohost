@@ -43,8 +43,11 @@ async function instrument(context, { denyMicrophone = false } = {}) {
     const originalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       observed.microphoneRequests += 1;
+      observed.microphoneConstraints = constraints.audio;
       if (deny) throw new DOMException('Microphone permission denied by test', 'NotAllowedError');
       const stream = await originalGetUserMedia(constraints);
+      observed.echoMode = stream.getAudioTracks()[0].getSettings().echoCancellation;
+      observed.echoModes = stream.getAudioTracks()[0].getCapabilities?.().echoCancellation || [];
       for (const track of stream.getTracks()) {
         const stop = track.stop.bind(track);
         track.stop = () => { observed.tracksStopped += 1; stop(); };
@@ -90,6 +93,52 @@ async function openController(page) {
   await page.goto('/control');
   await expect(page.locator('#start-btn')).toBeEnabled();
 }
+
+test('local monitor warns when an overlay is connected and keeps microphone gain manual', async ({ page, context, request }) => {
+  await startController(page, request);
+  const settings = await page.evaluate(() => window.__cohostTest.microphoneConstraints);
+  expect(settings).toMatchObject({
+    echoCancellation: true, advanced: [{ echoCancellation: 'all' }],
+    noiseSuppression: true, autoGainControl: false,
+  });
+  const { mode, modes } = await page.evaluate(() => ({
+    mode: window.__cohostTest.echoMode, modes: window.__cohostTest.echoModes,
+  }));
+  if (modes.includes('all')) expect(mode).toBe('all');
+  await expect(page.locator('#echo-status')).toContainText(mode === 'all' ? 'System audio echo cancellation is on' : 'Use headphones');
+  const monitor = page.locator('#monitor-toggle');
+  const warning = page.locator('#monitor-warning');
+  await expect(monitor).not.toBeChecked();
+  await monitor.check();
+  await expect(warning).toBeHidden();
+  const overlay = await openOverlay(context, request);
+  await expect(warning).toBeVisible();
+  await monitor.uncheck();
+  await expect(warning).toBeHidden();
+  await monitor.check();
+  await expect(warning).toBeVisible();
+  await overlay.close();
+  await expect(warning).toBeHidden();
+  await page.locator('#stop-btn').click();
+  await expect(page.locator('#echo-status')).toBeHidden();
+});
+
+test('E interrupts from the controls and Escape leaves the reply alone', async ({ page, request }) => {
+  await startController(page, request);
+  const interrupts = () => page.evaluate(() =>
+    window.__cohostTest.sent.filter((message) => message.type === 'interrupt').length);
+  await page.locator('.keyboard-hint').click();
+  await page.keyboard.press('Escape');
+  await page.locator('#overlay-url').press('e');
+  expect(await interrupts()).toBe(0);
+  await page.locator('#interrupt-btn').press('e');
+  await expect.poll(interrupts).toBe(1);
+  await page.locator('.keyboard-hint').click();
+  await page.keyboard.press('e');
+  await expect.poll(interrupts).toBe(2);
+  await expect(page.locator('body')).toHaveAttribute('data-session-status', 'running');
+  await page.locator('#stop-btn').click();
+});
 
 async function startController(page, request) {
   await openController(page);

@@ -7,17 +7,27 @@ Start both services with `npm run start:ag2` and `npm start`, then open
 **Start cohost**. Opening the page alone does not start a paid provider session.
 
 - **Mute microphone** or **M** stops microphone audio while keeping the conversation open.
-- **Interrupt** or **Escape** clears queued speech and cancels the current response.
+- **Interrupt** or **E** clears queued speech and cancels the current response.
 - **Stop cohost** closes the provider connection and releases the microphone.
-- **Monitor audio in this browser** lets you hear the cohost locally. It starts off
+- **Monitor cohost audio locally** lets you hear the cohost locally. It starts off
   so OBS and the control browser do not both play the same audio.
 - The microphone meter shows input level. Captions and optional research task status
   appear below the controls.
 
-The keyboard shortcuts are disabled while editing fields or focusing buttons.
-Use headphones to keep the cohost's voice out of your microphone. Provider voice
-activity detection handles natural interruptions; there is no browser RMS threshold
-setting to configure.
+Single-key shortcuts are disabled in input fields and menus. **E** also works
+when a button has focus.
+
+Voice detection lets you interrupt during a reply. It can also pick up the
+cohost through your speakers. The controls request system audio echo cancellation
+so the browser can filter playback from OBS while you speak. Check the mode below
+the mic meter. If only standard cancellation is available or she still cuts out,
+use headphones and leave local monitoring off when you hear her through OBS.
+
+The browser requests noise suppression and disables automatic microphone gain.
+If the cohost picks up your keyboard or speakers, move the mic closer to your
+mouth and lower its gain. OBS filters only affect the broadcast mix. When you
+hear the cohost through OBS, avoid capturing the monitoring device a second
+time with Desktop Audio.
 
 Only one control page may own the conversation. Closing or reloading it leaves a
 60-second reconnect window, after which the backend stops the conversation. After a
@@ -29,7 +39,7 @@ control page open while broadcasting.
 ### Add it to an existing scene
 
 1. Keep both services running. In the control page, click **Copy overlay URL** and
-   leave **Monitor audio in this browser** off.
+   leave **Monitor cohost audio locally** off.
 2. In OBS's **Scene Collection** menu, choose the collection you already use for
    your stream, then select the target scene in **Scenes**.
 3. In **Sources**, click **+ → Browser → Create new**, name it **AG2 Cohost**, and
@@ -87,7 +97,7 @@ below and ensure Desktop Audio does not recapture it.
 
 ### Hear it and send it to the stream
 
-Leave **Monitor audio in this browser** off when OBS handles the sound. In OBS,
+Leave **Monitor cohost audio locally** off when OBS handles the sound. In OBS,
 open **Advanced Audio Properties** from the Audio Mixer and check the cohost's
 monitoring setting and selected output tracks. Hearing audio in headphones and
 sending it to a stream/recording are separate routes; the meter alone does not

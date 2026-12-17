@@ -101,7 +101,7 @@ npm run start:ag2
 npm start
 ```
 
-Open **[http://localhost:3001/control](http://localhost:3001/control)** in Chrome or Edge, choose your microphone, and click **Start cohost**. Allow microphone access and start talking. Press **M** to mute or unmute and **Escape** to interrupt. Enable **Monitor audio in this browser** for a browser-only conversation; leave it off when OBS handles the sound.
+Open **[http://localhost:3001/control](http://localhost:3001/control)** in Chrome or Edge, choose your microphone, and click **Start cohost**. Allow microphone access and start talking. Press **M** to mute or unmute and **E** to interrupt. Enable **Monitor cohost audio locally** for a browser-only conversation; leave it off when OBS handles the sound.
 
 Having trouble with audio or the avatar? Start with [troubleshooting](docs/troubleshooting.md).
 

@@ -29,6 +29,12 @@ function render() {
   const running = state.status === 'running';
   const starting = state.status === 'starting';
   const hasMicrophone = Boolean(audio.micStream);
+  const echoMode = audio.micStream?.getAudioTracks()[0]?.getSettings?.().echoCancellation;
+  $('echo-status').hidden = !hasMicrophone;
+  $('echo-status').textContent = echoMode === 'all'
+    ? 'System audio echo cancellation is on.'
+    : echoMode === true ? 'Standard echo cancellation is on. Use headphones with OBS.'
+    : 'System audio echo cancellation is unavailable. Use headphones with OBS.';
   $('start-btn').disabled = !connected || busy || starting || (running && hasMicrophone);
   $('start-btn').innerHTML = `<span aria-hidden="true">▶</span> ${running && !hasMicrophone ? 'Resume microphone' : 'Start cohost'}`;
   $('stop-btn').disabled = !connected || busy || (!running && !starting);
@@ -40,6 +46,7 @@ function render() {
   $('mute-btn').setAttribute('aria-pressed', String(Boolean(state.muted)));
   $('session-badge').textContent = starting ? 'STARTING' : running ? 'CONNECTED' : 'OFF AIR';
   document.body.dataset.viewers = String(state.viewers > 0);
+  $('monitor-warning').hidden = !(audio.enabled && state.viewers > 0);
   $('viewer-count').textContent = state.viewers ? `${state.viewers} overlay${state.viewers === 1 ? '' : 's'} connected` : 'No overlay connected';
   if (connected) {
     $('connection-status').textContent = busy ? 'Preparing your microphone…' : starting ? 'Starting your cohost…' : running ? (hasMicrophone ? state.muted ? 'Microphone muted' : 'Your cohost is listening' : 'Your conversation is still running') : state.status === 'error' ? 'The cohost needs your attention' : 'Ready when you are';
@@ -153,6 +160,8 @@ $('monitor-toggle').addEventListener('change', async () => {
     await audio.setEnabled(false);
     updateOutput();
     showError(audioError(error));
+  } finally {
+    render();
   }
 });
 
@@ -168,9 +177,11 @@ $('copy-overlay-btn').addEventListener('click', async () => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName) || event.target.isContentEditable) return;
-  if (event.key.toLowerCase() === 'm') toggleMute();
-  if (event.key === 'Escape') void interrupt();
+  if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+  const key = event.key.toLowerCase();
+  if (key === 'm' && event.target.tagName !== 'BUTTON') toggleMute();
+  if (key === 'e') void interrupt();
 });
 
 async function bootstrap() {
