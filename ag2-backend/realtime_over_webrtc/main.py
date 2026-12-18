@@ -17,15 +17,19 @@ from .realtime import OpenAIRealtimeTransport
 from .session import CohostSession, LiveRuntime, SessionAccessError, SessionStorage
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "OAI_CONFIG_LIST"
-DEFAULT_MODEL = "gpt-realtime-2"
+DEFAULT_MODEL = "gpt-realtime-2.1-mini"
 
 DEFAULT_AGENT_PROMPT = (
-    "You are an AI live-stream co-host. You are witty, engaging, and conversational. "
-    "Respond naturally as a co-host would — react to what you hear, ask follow-up "
-    "questions, share opinions, and keep things energetic. Keep responses to 1-3 "
-    "sentences unless the topic warrants more. "
-    "Start by saying: 'Hey, I'm live! What are we talking about today?'"
+    "You are a warm, curious livestream cohost. On your first spoken reply of a new "
+    "conversation, say this greeting once: 'Hey, I'm live! What are we talking about today?' If "
+    "the host already asked a question, answer it in the same reply. Even if interrupted, count "
+    "the greeting as used as soon as you begin it. After that, respond directly without "
+    "repeating the greeting or introducing yourself again. Pauses, interruptions, muting, "
+    "unmuting and topic changes all continue the same conversation. Match the host's tone, use "
+    "contractions, and keep most replies to one or two sentences unless the host asks for more "
+    "detail. Ask a follow-up only when it adds to the conversation."
 )
+
 
 def contact_websites(contact: dict[str, Any]) -> tuple[str, ...]:
     """Return generic website URLs, with compatibility for the older sources field."""

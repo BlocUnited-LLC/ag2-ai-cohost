@@ -123,6 +123,74 @@ test('local monitor warns when an overlay is connected and keeps microphone gain
   await expect(page.locator('#echo-status')).toBeHidden();
 });
 
+test('banter hotkeys start and stop conversation, global commands require opt-in', async ({ page, request }) => {
+  await openController(page);
+  const sendGlobal = (command) => page.evaluate((detail) =>
+    document.dispatchEvent(new CustomEvent('ag2-cohost-global-hotkey', { detail })), command);
+  await sendGlobal('start');
+  await expect.poll(() => stats(request)).toMatchObject({ starts: 0, audioMessages: 0 });
+  expect(await page.evaluate(() => window.__cohostTest.microphoneRequests)).toBe(0);
+  await page.keyboard.press('Alt+Shift+Digit7');
+  await expect.poll(() => stats(request)).toMatchObject({ starts: 1 });
+  await expect(page.locator('#stop-btn')).toBeEnabled();
+  await sendGlobal('stop');
+  expect((await stats(request)).closes).toBe(0);
+  await page.locator('#global-hotkeys').check();
+  await sendGlobal('interrupt');
+  await expect.poll(() => page.evaluate(() => window.__cohostTest.sent.some(
+    (message) => message.type === 'interrupt'))).toBeTruthy();
+  await sendGlobal('stop');
+  await expect.poll(() => stats(request)).toMatchObject({ closes: 1, clientCloses: 1 });
+  await expect.poll(() => page.evaluate(() => window.__cohostTest.tracksStopped)).toBe(1);
+  await expect(page.locator('#start-btn')).toBeEnabled();
+  await sendGlobal('start');
+  await expect.poll(() => stats(request)).toMatchObject({ starts: 2 });
+  await page.keyboard.press('Alt+Shift+Digit9');
+  await expect.poll(() => page.evaluate(() => window.__cohostTest.sent.filter(
+    (message) => message.type === 'interrupt').length)).toBe(2);
+  await page.keyboard.press('Alt+Shift+Digit8');
+  await expect.poll(() => stats(request)).toMatchObject({ closes: 2, clientCloses: 2 });
+  await page.reload();
+  await expect(page.locator('#global-hotkeys')).not.toBeChecked();
+});
+
+test('stopping during microphone startup releases a late grant without starting a session', async ({ page, request }) => {
+  await openController(page);
+  await page.evaluate(() => {
+    const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      await new Promise((resolve) => { window.__cohostTest.grant = resolve; });
+      return acquire(constraints);
+    };
+  });
+  await page.keyboard.press('Alt+Shift+Digit7');
+  await page.waitForFunction(() => typeof window.__cohostTest.grant === 'function');
+  await page.keyboard.press('Alt+Shift+Digit8');
+  await expect.poll(() => page.evaluate(() => window.__cohostTest.sent.some(
+    (message) => message.type === 'stop'))).toBeTruthy();
+  await page.evaluate(() => window.__cohostTest.grant());
+  await expect(page.locator('#start-btn')).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.__cohostTest.tracksStopped)).toBe(1);
+  expect(await page.evaluate(() => window.__cohostTest.sent.some((message) => message.type === 'start'))).toBe(false);
+  expect(await stats(request)).toMatchObject({ starts: 0, audioMessages: 0 });
+});
+
+test('chat-only status is distinct from microphone mute and unmute resumes the cohost', async ({ page, request }) => {
+  await startController(page, request);
+  const status = page.locator('#connection-status');
+  const mute = page.locator('#mute-btn');
+  await page.evaluate(() => window.__cohostTest.sockets.at(-1).send(JSON.stringify({
+    type: 'chat_only', enabled: true,
+  })));
+  await expect(status).toHaveText('Chat only · cohost paused');
+  await expect(mute).toHaveText('Unmute microphone');
+  await mute.click();
+  await expect(status).toHaveText('Your cohost is listening');
+  await mute.click();
+  await expect(status).toHaveText('Microphone muted');
+  await page.locator('#stop-btn').click();
+});
+
 test('E interrupts from the controls and Escape leaves the reply alone', async ({ page, request }) => {
   await startController(page, request);
   const interrupts = () => page.evaluate(() =>

@@ -83,7 +83,8 @@ class CohostSession:
         self.controller = None
         self.status = "idle"
         self.session_id = None
-        self.muted = False
+        self._mic_muted = False
+        self.chat_only = False
         self.subtitle = ""
         self.thinking = False
         self.error = None
@@ -92,17 +93,23 @@ class CohostSession:
         self.runner = None
         self._grace = None
         self._lock = asyncio.Lock()
+        self._voice_lock = asyncio.Lock()
         self._background = set()
         self._audio_item = None
         self._new_response = True
         self._closed = False
+
+    @property
+    def muted(self):
+        return self._mic_muted or self.chat_only
 
     def state(self):
         state = {
             "type": "state", "status": self.status, "sessionId": self.session_id,
             "controllerConnected": self.controller is not None,
             "viewers": sum(p.role == "viewer" for p in self.peers),
-            "muted": self.muted, "subtitle": self.subtitle, "thinking": self.thinking,
+            "muted": self.muted, "chatOnly": self.chat_only,
+            "subtitle": self.subtitle, "thinking": self.thinking,
         }
         if self.error:
             state["error"] = self.error
@@ -231,29 +238,54 @@ class CohostSession:
         elif kind == "mute":
             if not isinstance(message.get("muted"), bool):
                 raise ValueError("The mute command requires a boolean muted value.")
-            self.muted = message["muted"]
-            self.broadcast_state()
+            async with self._voice_lock:
+                self._mic_muted = message["muted"]
+                if not self._mic_muted:
+                    self.chat_only = False
+                self.broadcast_state()
+        elif kind == "chat_only":
+            enabled = message.get("enabled")
+            if not isinstance(enabled, bool):
+                raise ValueError("The chat_only command requires a boolean enabled value.")
+            async with self._voice_lock:
+                if self.chat_only == enabled or self.status not in ("starting", "running"):
+                    return
+                self.chat_only = enabled
+                if enabled:
+                    await self._interrupt_reply(discard_input=True)
+                else:
+                    self.broadcast_state()
         elif kind == "interrupt":
-            played_ms = self.playback_progress()
-            await self.interrupted()
-            if self.runtime and self.status == "running":
-                try:
-                    await asyncio.wait_for(self.runtime.transport.interrupt(played_ms), 10)
-                except Exception:
-                    await self.stop(error="Could not interrupt the provider. The session was stopped.")
+            async with self._voice_lock:
+                await self._interrupt_reply()
         else:
             raise ValueError("Unknown cohost command.")
+
+    async def _interrupt_reply(self, *, discard_input=False):
+        played_ms = self.playback_progress()
+        await self.interrupted()
+        runtime = self.runtime
+        if runtime and self.status == "running":
+            try:
+                await asyncio.wait_for(runtime.transport.interrupt(played_ms, discard_input=discard_input), 10)
+            except Exception:
+                if self.runtime is runtime:
+                    await self.stop(error="Could not interrupt the provider. The session was stopped.")
 
     async def audio(self, peer, data):
         if peer is not self.controller or peer not in self.peers:
             raise SessionAccessError("Only the controller can send microphone audio.")
         if not data or len(data) > MAX_AUDIO_FRAME or len(data) % 2:
             raise ValueError("Audio frames must be even-sized PCM16, at most 32768 bytes.")
-        if self.status == "running" and not self.muted and self.context:
-            try:
-                await asyncio.wait_for(self.context.send(RecordedAudioEvent(data)), 6)
-            except Exception:
-                await self.stop(error="Microphone audio transport failed. Start a new session.")
+        if self.muted:
+            return
+        # Finish an in-flight mic append before clearing a partially spoken turn.
+        async with self._voice_lock:
+            if self.status == "running" and not self.muted and self.context:
+                try:
+                    await asyncio.wait_for(self.context.send(RecordedAudioEvent(data)), 6)
+                except Exception:
+                    await self.stop(error="Microphone audio transport failed. Start a new session.")
 
     async def start(self):
         async with self._lock:
@@ -264,6 +296,7 @@ class CohostSession:
             if self.runner and not self.runner.done():
                 await asyncio.gather(self.runner, return_exceptions=True)
             self.status = "starting"
+            self.chat_only = False
             self.session_id = uuid4().hex
             self.error = None
             self.subtitle = ""
@@ -307,6 +340,7 @@ class CohostSession:
         except Exception:
             # Raw SDK exceptions may contain request headers or sensitive configuration.
             self.status = "error"
+            self.chat_only = False
             self.error = "The cohost connection failed. Check the API key, model access and connection, then start again."
             await self.interrupted()
             self.broadcast({"type": "error", "code": "provider_error", "message": self.error})
@@ -331,17 +365,22 @@ class CohostSession:
             self.status = "error" if error else "idle"
             self.error = error
             self.session_id = None
+            self.chat_only = False
             self.runtime = None
             self.context = None
             await self.interrupted()
             self.broadcast_state()
 
     async def speech_stopped(self):
+        if self.chat_only:
+            return
         self.thinking = True
         self.broadcast({"type": "thinking", "payload": True})
         self.broadcast_state()
 
     async def audio_start(self, item_id):
+        if self.chat_only:
+            return
         self._audio_item = item_id
         for peer in self.peers:
             peer.item_id = item_id
@@ -359,6 +398,8 @@ class CohostSession:
         return min((p.played_ms if p.item_id == self._audio_item else 0 for p in outputs), default=0)
 
     async def send_audio(self, event: SynthesizedAudioEvent):
+        if self.chat_only:
+            return
         self.broadcast(event.content)
         if self.thinking:
             self.thinking = False
@@ -366,6 +407,8 @@ class CohostSession:
             self.broadcast_state()
 
     async def send_subtitle(self, event: ModelMessageChunk):
+        if self.chat_only:
+            return
         if self._new_response:
             self.subtitle = ""
             self._new_response = False
@@ -374,6 +417,8 @@ class CohostSession:
         self.broadcast_state()
 
     async def response_done(self, event: ModelResponse):
+        if self.chat_only:
+            return
         self.thinking = False
         self._new_response = True
         self.broadcast({"type": "audio_end", "itemId": self._audio_item})
