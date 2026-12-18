@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "AG2 Cohost Hotkeys",
+  "version": "1.0.0",
+  "description": "Start, stop, or interrupt the local Cohost while coding.",
+  "action": {
+    "default_title": "AG2 Cohost Hotkeys"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "include_globs": [
+        "http://localhost:3001/*",
+        "http://127.0.0.1:3001/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "start": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+7"
+      },
+      "description": "Start or resume a paid conversation",
+      "global": true
+    },
+    "stop": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+8"
+      },
+      "description": "Stop conversation",
+      "global": true
+    },
+    "interrupt": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+9"
+      },
+      "description": "Interrupt current reply",
+      "global": true
+    }
+  }
+}

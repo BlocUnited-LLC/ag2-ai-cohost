@@ -19,7 +19,7 @@ class Connection:
         self.session = Event(update=self.update)
         self.response = Event(cancel=AsyncMock(), create=AsyncMock())
         self.conversation = Event(item=Event(truncate=AsyncMock(), create=AsyncMock()))
-        self.input_audio_buffer = Event(append=AsyncMock())
+        self.input_audio_buffer = Event(append=AsyncMock(), clear=AsyncMock())
         self.closed = False
         self.sent_session = None
 
@@ -114,6 +114,12 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
         await self.emit("input_audio_buffer.speech_stopped")
         await self.wait(lambda: self.stopped.await_count == 1)
         self.assertEqual(len(self.audio), 1)
+
+    async def test_only_chat_pause_discards_uncommitted_microphone_input(self):
+        await self.transport.interrupt()
+        self.connection.input_audio_buffer.clear.assert_not_awaited()
+        await self.transport.interrupt(discard_input=True)
+        self.connection.input_audio_buffer.clear.assert_awaited_once_with()
 
     async def test_manual_interrupt_cancels_generation_and_clamps_duration(self):
         await self.begin_audio()

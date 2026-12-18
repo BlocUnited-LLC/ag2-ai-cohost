@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 let connection;
 let connected = false;
 let busy = false;
+let stopping = false;
+let startAttempt = 0;
 let state = { status: 'idle', muted: false, viewers: 0 };
 let pageActive = true;
 let bootstrapAttempt = 0;
@@ -35,9 +37,9 @@ function render() {
     ? 'System audio echo cancellation is on.'
     : echoMode === true ? 'Standard echo cancellation is on. Use headphones with OBS.'
     : 'System audio echo cancellation is unavailable. Use headphones with OBS.';
-  $('start-btn').disabled = !connected || busy || starting || (running && hasMicrophone);
+  $('start-btn').disabled = !connected || busy || stopping || starting || hasMicrophone;
   $('start-btn').innerHTML = `<span aria-hidden="true">▶</span> ${running && !hasMicrophone ? 'Resume microphone' : 'Start cohost'}`;
-  $('stop-btn').disabled = !connected || busy || (!running && !starting);
+  $('stop-btn').disabled = !connected || stopping || (!busy && !running && !starting && !hasMicrophone);
   $('mute-btn').disabled = !connected || !running || !hasMicrophone;
   $('interrupt-btn').disabled = !connected || !running;
   $('device-select').disabled = busy || hasMicrophone;
@@ -51,6 +53,12 @@ function render() {
   if (connected) {
     $('connection-status').textContent = busy ? 'Preparing your microphone…' : starting ? 'Starting your cohost…' : running ? (hasMicrophone ? state.muted ? 'Microphone muted' : 'Your cohost is listening' : 'Your conversation is still running') : state.status === 'error' ? 'The cohost needs your attention' : 'Ready when you are';
     $('session-hint').textContent = running ? (hasMicrophone ? 'Speak naturally. Interrupt whenever you need to.' : 'Resume your microphone to rejoin, or stop the conversation.') : 'Choose your microphone, then start when you are ready.';
+    if (running && state.chatOnly && !busy) {
+      $('connection-status').textContent = 'Chat only · cohost paused';
+      $('session-hint').textContent = hasMicrophone
+        ? 'Unmute your microphone to resume the cohost. The session is still open.'
+        : 'Resume your microphone to rejoin the open session.';
+    }
   }
 }
 
@@ -104,7 +112,8 @@ async function loadDevices() {
 }
 
 $('start-btn').addEventListener('click', async () => {
-  if (!connected || busy) return;
+  if ($('start-btn').disabled) return;
+  const attempt = ++startAttempt;
   busy = true;
   showError('');
   render();
@@ -112,6 +121,7 @@ $('start-btn').addEventListener('click', async () => {
     await audio.startMicrophone($('device-select').value);
     if (!pageActive || !connected) throw new Error('The connection changed while starting. Please try again.');
     await loadDevices();
+    if (attempt !== startAttempt || !audio.micStream) return;
     audio.setMuted(false);
     connection.send({ type: 'mute', muted: false });
     if (state.status !== 'running' && !connection.send({ type: 'start' })) throw new Error('The backend disconnected. Please try again.');
@@ -125,10 +135,18 @@ $('start-btn').addEventListener('click', async () => {
 });
 
 $('stop-btn').addEventListener('click', async () => {
+  if ($('stop-btn').disabled) return;
+  stopping = true;
+  startAttempt++;
   audio.stopMicrophone();
-  await audio.clear();
-  connection?.send({ type: 'stop' });
   render();
+  try {
+    await audio.clear();
+    connection?.send({ type: 'stop' });
+  } finally {
+    stopping = false;
+    render();
+  }
 });
 
 function toggleMute() {
@@ -176,8 +194,30 @@ $('copy-overlay-btn').addEventListener('click', async () => {
   }
 });
 
+function runHotkey(command) {
+  const buttons = { start: 'start-btn', stop: 'stop-btn', interrupt: 'interrupt-btn' };
+  const button = Object.hasOwn(buttons, command) ? $(buttons[command]) : null;
+  if (button && pageActive && !button.disabled) button.click();
+}
+
+$('global-hotkeys').addEventListener('change', () => {
+  if ($('global-hotkeys').checked) void audio.resume().catch((error) => showError(audioError(error)));
+});
+document.addEventListener('ag2-cohost-global-hotkey', (event) => {
+  if ($('global-hotkeys').checked) runHotkey(event.detail);
+});
+
 document.addEventListener('keydown', (event) => {
-  if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.repeat || event.isComposing || event.ctrlKey || event.metaKey) return;
+  if (event.altKey && event.shiftKey) {
+    const commands = { Digit7: 'start', Digit8: 'stop', Digit9: 'interrupt' };
+    if (Object.hasOwn(commands, event.code)) {
+      event.preventDefault();
+      runHotkey(commands[event.code]);
+      return;
+    }
+  }
+  if (event.altKey) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName) || event.target.isContentEditable) return;
   const key = event.key.toLowerCase();
   if (key === 'm' && event.target.tagName !== 'BUTTON') toggleMute();
@@ -228,6 +268,7 @@ async function bootstrap() {
 
 window.addEventListener('pagehide', () => {
   pageActive = false;
+  $('global-hotkeys').checked = false;
   updateOutput();
   connected = false;
   clearTimeout(bootstrapTimer);

@@ -143,7 +143,7 @@ class OpenAIRealtimeTransport:
                     self._connection = None
                     self._context = None
 
-    async def interrupt(self, played_ms=0, *, cancel=True):
+    async def interrupt(self, played_ms=0, *, cancel=True, discard_input=False):
         """Cancel generation and remove audio the output client has not played."""
         async with self._interrupt_lock:
             connection = self._connection
@@ -160,6 +160,9 @@ class OpenAIRealtimeTransport:
             self._text = ""
             if self._context is not None:
                 await self._context.send(AudioInterruptedEvent())
+            if discard_input:
+                # Chat-only pauses can start mid-word. Preserve speech for normal interruptions.
+                await asyncio.wait_for(connection.input_audio_buffer.clear(), timeout=5)
             if cancel and active_response:
                 await asyncio.wait_for(connection.response.cancel(response_id=active_response), timeout=5)
             if self._audio_item:

@@ -8,6 +8,13 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '127.0.0.1';
 
+// The Windows launcher owns the other end of this pipe. An abrupt exit must
+// release port 3001 so the next launch can start cleanly.
+if (process.env.COHOST_WATCH_LAUNCHER === '1') {
+  process.stdin.on('end', () => process.exit(0));
+  process.stdin.resume();
+}
+
 // ---------------------------------------------------------------------------
 // AG2 backend URL — configure via environment variable before starting:
 //   AG2_BACKEND_URL=http://your-ag2-host:5050 node server.js

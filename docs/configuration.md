@@ -14,7 +14,7 @@ overlay reconnects to the existing conversation and does not apply a new persona
 [
   {
     "api_key": "<your OpenAI API key here>",
-    "model": "gpt-realtime-2",
+    "model": "gpt-realtime-2.1-mini",
     "voice": "coral",
     "agent_prompt": "You are a warm, curious AI cohost. Be concise, useful, and conversational.",
     "enabled_tools": ["web_search"],
@@ -38,6 +38,14 @@ transport and research tools require the respective realtime and Responses APIs.
 `agent_prompt` controls the cohost's identity, tone, and conversational style.
 Keep it focused on the character and conversation. The application adds instructions
 for the capabilities that are actually enabled.
+
+The default and sample prompts ask for a greeting on the first spoken reply only.
+Muting, resuming, interrupting, or changing topics continues the same conversation.
+The wording is a model instruction. The application does not play a recorded intro.
+If your existing prompt still says “Start by saying,” replace that instruction with
+the one in the [sample](../ag2-backend/OAI_CONFIG_LIST_sample). Keep your own
+persona and credentials. Click **Stop cohost** and then **Start cohost** to apply
+the change. Setup preserves an existing local configuration.
 
 The optional `contacts` object provides background knowledge and preferred reference
 pages. Add it inside the configuration object:

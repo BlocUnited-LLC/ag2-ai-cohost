@@ -65,7 +65,7 @@ class FakeTransport:
                 stats["closes"] += 1
                 self.context = None
 
-    async def interrupt(self, played_ms=0):
+    async def interrupt(self, played_ms=0, *, discard_input=False):
         stats["interrupts"] += 1
         stats["playedMs"].append(played_ms)
         if self.context:

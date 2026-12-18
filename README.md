@@ -65,7 +65,7 @@ The **control page** in Chrome or Edge captures your microphone and controls one
 
 - **Node.js 22+**, **Python 3.10+**, and **Git**. CI uses Python 3.13.
 - **Chrome or Edge**, a microphone, and headphones for clearer interruptions.
-- An **OpenAI API key** with access to the model configured in the [sample configuration](ag2-backend/OAI_CONFIG_LIST_sample). The sample uses `gpt-realtime-2` for voice and `gpt-5-mini` for web search; provider usage is billed to your account.
+- An **OpenAI API key** with access to the model configured in the [sample configuration](ag2-backend/OAI_CONFIG_LIST_sample). The sample uses `gpt-realtime-2.1-mini` for voice and `gpt-5-mini` for web search; provider usage is billed to your account.
 - **OBS Studio** if you want to add the cohost to a broadcast.
 
 ### 2. Clone and install
@@ -111,6 +111,7 @@ Having trouble with audio or the avatar? Start with [troubleshooting](docs/troub
 
 - **First time?** Follow the [first-stream guide](docs/first-stream.md), from a browser practice run through a short test recording.
 - **Already use OBS?** Jump to [adding the Browser Source](docs/usage.md#obs-browser-source) for existing scenes, placement, audio routing, and restarts.
+- **Talking to chat while coding?** The [Windows launcher](docs/windows-studio.md) lets you interrupt with **Ctrl+Alt+J** and pause or resume the cohost with **Ctrl+Alt+L** while keeping your broadcast mic on. There are also [optional Chrome shortcuts](docs/usage.md#conversation-shortcuts).
 
 ## Tests
 

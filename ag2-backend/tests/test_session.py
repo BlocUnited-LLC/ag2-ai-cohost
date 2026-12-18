@@ -51,6 +51,7 @@ class FakeTransport:
         self.context = None
         self.audio = []
         self.interruptions = []
+        self.discarded_inputs = 0
         self.delay = delay
         self.exited = 0
 
@@ -72,7 +73,9 @@ class FakeTransport:
         await self.failure.wait()
         raise RuntimeError("SDK error containing secret-test-key")
 
-    async def interrupt(self, played_ms=0):
+    async def interrupt(self, played_ms=0, *, discard_input=False):
+        if discard_input:
+            self.discarded_inputs += 1
         self.interruptions.append(played_ms)
 
 
@@ -162,8 +165,75 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.manager.status, "running")
         self.assertEqual(self.manager.session_id, original_id)
         await self.manager.detach(replacement)
-        await eventually(lambda: self.manager.status == "idle")
+        await eventually(lambda: self.manager.status == "idle" and self.created[0].client.closed == 1)
         self.assertEqual(self.created[0].client.closed, 1)
+
+    async def test_chat_only_clears_reply_and_suppresses_late_voice_events(self):
+        controller = await self.start()
+        viewer = await self.attach("viewer")
+        manager = self.manager
+        runtime = self.created[0]
+        enable = {"type": "chat_only", "enabled": True}
+        with self.assertRaises(SessionAccessError):
+            await manager.command(viewer, enable)
+        with self.assertRaises(ValueError):
+            await manager.command(controller, {"type": "chat_only", "enabled": "false"})
+
+        await manager.command(viewer, {"type": "output", "active": True})
+        await manager.audio_start("previous")
+        await manager.command(viewer, {"type": "playback", "itemId": "previous", "playedMs": 60})
+        await manager.context.send(ModelMessageChunk("Previously speaking"))
+        await manager.command(controller, enable)
+        await manager.command(controller, enable)
+        self.assertEqual(runtime.transport.interruptions, [60])
+        self.assertEqual(runtime.transport.discarded_inputs, 1)
+        self.assertEqual(manager.subtitle, "")
+        self.assertTrue(manager.muted)
+        await eventually(lambda: any(isinstance(m, dict) and m.get("chatOnly") for m in viewer.socket.messages))
+        viewer.socket.messages.clear()
+
+        await manager.audio(controller, b"mic!")
+        await manager.speech_stopped()
+        await manager.audio_start("late")
+        await manager.context.send(SynthesizedAudioEvent(b"late"))
+        await manager.context.send(ModelMessageChunk("stale caption"))
+        await manager.response_done(None)
+        self.assertFalse(manager.thinking)
+        self.assertEqual(manager.subtitle, "")
+        self.assertEqual(viewer.socket.messages, [])
+        self.assertTrue(viewer.queue.empty())
+        self.assertEqual(runtime.transport.audio, [])
+
+        await manager.command(controller, {"type": "chat_only", "enabled": False})
+        await manager.audio(controller, b"back")
+        await manager.audio_start("fresh")
+        await manager.context.send(SynthesizedAudioEvent(b"fresh!"))
+        await manager.context.send(ModelMessageChunk("New reply"))
+        await eventually(lambda: b"fresh!" in viewer.socket.messages)
+        self.assertEqual(manager.subtitle, "New reply")
+        self.assertEqual(runtime.transport.audio, [b"back"])
+
+    async def test_chat_only_preserves_independent_microphone_mute(self):
+        controller = await self.start()
+        manager = self.manager
+        enable = {"type": "chat_only", "enabled": True}
+        await manager.command(controller, {"type": "mute", "muted": True})
+        await manager.command(controller, enable)
+        await manager.command(controller, {"type": "chat_only", "enabled": False})
+        self.assertTrue(manager.muted)
+        self.assertFalse(manager.chat_only)
+        await manager.context.send(ModelMessageChunk("Mic-only mute leaves replies enabled"))
+        self.assertTrue(manager.subtitle)
+        await manager.command(controller, enable)
+        await manager.command(controller, {"type": "mute", "muted": False})
+        self.assertFalse(manager.muted)
+        self.assertFalse(manager.chat_only)
+        await manager.command(controller, enable)
+        await manager.stop()
+        self.assertFalse(manager.state()["chatOnly"])
+        await manager.start()
+        await eventually(lambda: manager.status == "running")
+        self.assertFalse(manager.muted)
 
     async def test_provider_failure_is_visible_and_client_closed(self):
         await self.start()

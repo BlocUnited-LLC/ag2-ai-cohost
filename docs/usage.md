@@ -17,6 +17,35 @@ Start both services with `npm run start:ag2` and `npm start`, then open
 Single-key shortcuts are disabled in input fields and menus. **E** also works
 when a button has focus.
 
+### Conversation shortcuts
+
+On Windows the [optional OBS launcher](windows-studio.md) provides **Ctrl+Alt+J**
+to interrupt and **Ctrl+Alt+L** to silence the cohost while you talk to chat.
+Those two shortcuts work without the Chrome extension.
+
+Keep the cohost stopped until you want to talk. **Start** opens your microphone
+and starts a paid conversation. **Stop** releases the mic and closes that
+session. **Mute** pauses microphone input and **Interrupt** cuts off the
+current reply. Both leave the session open.
+
+| Action | Controls tab focused | Optional Chrome add-on, including while using OBS |
+| --- | --- | --- |
+| Start or resume | Alt+Shift+7 | Ctrl+Shift+7 |
+| Stop the session | Alt+Shift+8 | Ctrl+Shift+8 |
+| Interrupt a reply | Alt+Shift+9 or E | Ctrl+Shift+9 |
+
+The shortcuts in the controls tab work without an extension. To use shortcuts
+from another app, open `chrome://extensions`, enable **Developer mode**, select
+**Load unpacked**, and choose the [chrome-hotkeys](../chrome-hotkeys) directory.
+Open or reload one controls tab at `http://localhost:3001/control` and check
+**Allow global hotkeys** each time you load the page. This prepares browser
+audio without starting a conversation. Chrome may ask for mic access on start.
+Check `chrome://extensions/shortcuts` for conflicts and select **Global** as the
+scope. If the extension shows **TAB**, make sure only one controls tab is open
+and reload it.
+
+### Microphone and monitoring
+
 Voice detection lets you interrupt during a reply. It can also pick up the
 cohost through your speakers. The controls request system audio echo cancellation
 so the browser can filter playback from OBS while you speak. Check the mode below
